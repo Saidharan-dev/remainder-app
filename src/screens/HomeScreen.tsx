@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, SafeAreaView, StyleSheet, ScrollView, Alert } from 'react-native';
+import { View, SafeAreaView, StyleSheet, ScrollView, Alert, Modal, TouchableOpacity, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppContext } from '../context/AppContext';
 import { Calendar } from '../components/Calendar';
 import { TodoList } from '../components/TodoList';
-import { DeadlinePreview } from '../components/DeadlinePreview';
 import {
   getTodosForDate,
   getDeadlinesForDate,
@@ -21,7 +21,7 @@ export const HomeScreen: React.FC = () => {
   const [todosForDate, setTodosForDate] = useState<any[]>([]);
   const [deadlinesForDate, setDeadlinesForDate] = useState<Deadline[]>([]);
   const [datesWithDeadlines, setDatesWithDeadlines] = useState<Set<string>>(new Set());
-  const [showDeadlinePreview, setShowDeadlinePreview] = useState(false);
+  const [showDeadlineModal, setShowDeadlineModal] = useState(false);
 
   // Refresh data when screen is focused
   useFocusEffect(
@@ -97,13 +97,12 @@ export const HomeScreen: React.FC = () => {
 
   const handleDateSelect = (date: string) => {
     setSelectedDate(date);
-    setShowDeadlinePreview(false);
+    setShowDeadlineModal(false);
   };
 
-  const handleDeadlineClick = () => {
-    if (deadlinesForDate.length > 0) {
-      setShowDeadlinePreview(!showDeadlinePreview);
-    }
+  const handleDeadlineClick = (date: string) => {
+    setSelectedDate(date);
+    setShowDeadlineModal(true);
   };
 
   return (
@@ -115,15 +114,9 @@ export const HomeScreen: React.FC = () => {
       >
         <Calendar
           onDateSelect={handleDateSelect}
+          onDeadlineClick={handleDeadlineClick}
           datesWithDeadlines={datesWithDeadlines}
         />
-
-        {deadlinesForDate.length > 0 && showDeadlinePreview && (
-          <DeadlinePreview
-            deadline={deadlinesForDate[0]}
-            onClose={() => setShowDeadlinePreview(false)}
-          />
-        )}
 
         <TodoList
           todos={todosForDate}
@@ -132,6 +125,45 @@ export const HomeScreen: React.FC = () => {
           onDeleteTodo={handleDeleteTodo}
         />
       </ScrollView>
+
+      {/* Deadline Modal Popup */}
+      <Modal
+        visible={showDeadlineModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeadlineModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            {/* Close Button */}
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setShowDeadlineModal(false)}
+            >
+              <Ionicons name="close" size={28} color="#333" />
+            </TouchableOpacity>
+
+            {/* Deadline Details */}
+            {deadlinesForDate.length > 0 && (
+              <View>
+                <View style={styles.deadlineHeader}>
+                  <Ionicons name="alert-circle" size={32} color="#F44336" />
+                  <Text style={styles.deadlineTitle}>{deadlinesForDate[0].title}</Text>
+                </View>
+
+                <Text style={styles.deadlineDescription}>
+                  {deadlinesForDate[0].description}
+                </Text>
+
+                <View style={styles.deadlineDate}>
+                  <Ionicons name="calendar" size={20} color="#2196F3" />
+                  <Text style={styles.deadlineDateText}>{deadlinesForDate[0].date}</Text>
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -146,5 +178,61 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 350,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  closeButton: {
+    alignSelf: 'flex-end',
+    marginBottom: 16,
+    padding: 4,
+  },
+  deadlineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  deadlineTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#C62828',
+    marginLeft: 12,
+    flex: 1,
+  },
+  deadlineDescription: {
+    fontSize: 15,
+    color: '#555',
+    marginBottom: 20,
+    lineHeight: 22,
+  },
+  deadlineDate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E3F2FD',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  deadlineDateText: {
+    fontSize: 14,
+    color: '#2196F3',
+    marginLeft: 10,
+    fontWeight: '600',
   },
 });

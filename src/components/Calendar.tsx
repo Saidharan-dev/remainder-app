@@ -5,6 +5,7 @@ import { useAppContext } from '../context/AppContext';
 
 interface CalendarProps {
   onDateSelect?: (date: string) => void;
+  onDeadlineClick?: (date: string) => void;
   datesWithDeadlines: Set<string>;
 }
 
@@ -15,7 +16,7 @@ const MONTHS = [
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export const Calendar: React.FC<CalendarProps> = ({ onDateSelect, datesWithDeadlines }) => {
+export const Calendar: React.FC<CalendarProps> = ({ onDateSelect, onDeadlineClick, datesWithDeadlines }) => {
   const { selectedDate, setSelectedDate } = useAppContext();
   const today = formatDate(new Date());
 
@@ -48,7 +49,14 @@ export const Calendar: React.FC<CalendarProps> = ({ onDateSelect, datesWithDeadl
   const handleDatePress = (day: number) => {
     const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     setSelectedDate(dateString);
-    onDateSelect?.(dateString);
+    
+    // If the date has a deadline, call the deadline click handler
+    const hasDeadline = datesWithDeadlines.has(dateString);
+    if (hasDeadline && onDeadlineClick) {
+      onDeadlineClick(dateString);
+    } else {
+      onDateSelect?.(dateString);
+    }
   };
 
   const renderCalendarDay = ({ item, index }: { item: number | null; index: number }) => {
