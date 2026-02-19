@@ -1,15 +1,3 @@
-import { Text, View } from "react-native";
+// This file is replaced by the tab navigation in _layout.tsx
+// The home tab is now located at app/home/index.tsx
 
-export default function Index() {
-  return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Text>Edit app/index.tsx to edit this screen.</Text>
-    </View>
-  );
-}
