@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { Todo, Deadline } from '../utils/storage';
-import { getTodos, getDeadlines, formatDate } from '../utils/storage';
+import { getTodos, getDeadlines, formatDate, saveDeadlines } from '../utils/storage';
+import { initializeNotifications, checkAndNotifyDeadlines } from '../utils/notifications';
 
 export interface AppContextType {
   selectedDate: string;
@@ -29,10 +30,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const deadlinesData = await getDeadlines();
       setTodos(todosData);
       setDeadlines(deadlinesData);
+      
+      // Check and notify for upcoming deadlines
+      await checkAndNotifyDeadlines(deadlinesData);
     } catch (error) {
       console.error('Error refreshing data:', error);
     }
   }, []);
+
+  // Initialize and set up periodic deadline checking
+  useEffect(() => {
+    const initApp = async () => {
+      await initializeNotifications();
+      await refreshData();
+      
+      // Check for upcoming deadlines every minute
+      const interval = setInterval(async () => {
+        const deadlinesData = await getDeadlines();
+        await checkAndNotifyDeadlines(deadlinesData);
+      }, 60000); // Check every minute
+      
+      return () => clearInterval(interval);
+    };
+
+    initApp();
+  }, [refreshData]);
 
   // Load data on app start
   useEffect(() => {

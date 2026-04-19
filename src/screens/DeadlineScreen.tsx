@@ -2,15 +2,13 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   Alert,
   TextInput,
-  Modal,
-  FlatList,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppContext } from '../context/AppContext';
@@ -31,6 +29,7 @@ export const DeadlineScreen: React.FC = () => {
   const [deadlineTitle, setDeadlineTitle] = useState('');
   const [deadlineDescription, setDeadlineDescription] = useState('');
   const [deadlineDate, setDeadlineDate] = useState(formatDate(new Date()));
+  const [deadlineTime, setDeadlineTime] = useState('09:00');
 
   useFocusEffect(
     useCallback(() => {
@@ -58,11 +57,18 @@ export const DeadlineScreen: React.FC = () => {
       return;
     }
 
+    if (!deadlineTime) {
+      Alert.alert('Error', 'Please select a time');
+      return;
+    }
+
     const newDeadline: Deadline = {
       id: generateId(),
       title: deadlineTitle.trim(),
       description: deadlineDescription.trim(),
       date: deadlineDate,
+      time: deadlineTime,
+      notified: false,
     };
 
     await addDeadline(newDeadline);
@@ -70,6 +76,7 @@ export const DeadlineScreen: React.FC = () => {
     setDeadlineTitle('');
     setDeadlineDescription('');
     setDeadlineDate(formatDate(new Date()));
+    setDeadlineTime('09:00');
     setShowAddDeadline(false);
     await loadDeadlines();
   };
@@ -94,6 +101,22 @@ export const DeadlineScreen: React.FC = () => {
     setDeadlineTitle('');
     setDeadlineDescription('');
     setDeadlineDate(formatDate(new Date()));
+    setDeadlineTime('09:00');
+  };
+
+  const incrementTime = (minutes: number) => {
+    const [hours, mins] = deadlineTime.split(':').map(Number);
+    let totalMinutes = hours * 60 + mins + minutes;
+    
+    // Handle wrapping around 24 hours
+    totalMinutes = ((totalMinutes % 1440) + 1440) % 1440;
+    
+    const newHours = Math.floor(totalMinutes / 60);
+    const newMins = totalMinutes % 60;
+    
+    setDeadlineTime(
+      `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`
+    );
   };
 
   return (
@@ -115,9 +138,14 @@ export const DeadlineScreen: React.FC = () => {
 
         {showAddDeadline && (
           <View style={styles.addDeadlineContainer}>
-            <Text style={styles.sectionTitle}>New Deadline</Text>
+            <View style={styles.headerRow}>
+              <Text style={styles.sectionTitle}>New Deadline</Text>
+              <TouchableOpacity onPress={cancelAdd}>
+                <Ionicons name="close-circle" size={28} color="#999" />
+              </TouchableOpacity>
+            </View>
 
-            <Text style={styles.label}>Title</Text>
+            <Text style={styles.label}>Title *</Text>
             <TextInput
               style={styles.input}
               placeholder="Deadline title..."
@@ -134,27 +162,59 @@ export const DeadlineScreen: React.FC = () => {
               onChangeText={setDeadlineDescription}
               placeholderTextColor="#999"
               multiline
-              numberOfLines={4}
+              numberOfLines={3}
             />
 
-            <Text style={styles.label}>Date</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD"
-              value={deadlineDate}
-              onChangeText={setDeadlineDate}
-              placeholderTextColor="#999"
-            />
+            <View style={styles.dateTimeRow}>
+              <View style={styles.dateTimeSection}>
+                <Text style={styles.label}>Date *</Text>
+                <TextInput
+                  style={[styles.input, styles.dateInput]}
+                  placeholder="YYYY-MM-DD"
+                  value={deadlineDate}
+                  onChangeText={setDeadlineDate}
+                  placeholderTextColor="#999"
+                />
+              </View>
+
+              <View style={styles.dateTimeSection}>
+                <Text style={styles.label}>Time *</Text>
+                <View style={styles.timeInputContainer}>
+                  <TouchableOpacity 
+                    style={styles.timeButton}
+                    onPress={() => incrementTime(-15)}
+                  >
+                    <Ionicons name="chevron-down" size={20} color="#2196F3" />
+                  </TouchableOpacity>
+                  <TextInput
+                    style={[styles.input, styles.timeInput]}
+                    placeholder="HH:MM"
+                    value={deadlineTime}
+                    onChangeText={setDeadlineTime}
+                    placeholderTextColor="#999"
+                    maxLength={5}
+                  />
+                  <TouchableOpacity 
+                    style={styles.timeButton}
+                    onPress={() => incrementTime(15)}
+                  >
+                    <Ionicons name="chevron-up" size={20} color="#2196F3" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
 
             <View style={styles.buttonGroup}>
               <TouchableOpacity style={[styles.button, styles.cancelBtn]} onPress={cancelAdd}>
+                <Ionicons name="close" size={20} color="#999" />
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.button, styles.confirmBtn]}
                 onPress={handleAddDeadline}
               >
-                <Text style={styles.confirmBtnText}>Add</Text>
+                <Ionicons name="checkmark" size={20} color="#fff" />
+                <Text style={styles.confirmBtnText}>Add Deadline</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -184,7 +244,7 @@ const styles = StyleSheet.create({
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E3F2FD',
+    backgroundColor: 'linear-gradient(135deg, #2196F3, #1976D2)',
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
@@ -197,60 +257,100 @@ const styles = StyleSheet.create({
   },
   addDeadlineContainer: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 16,
+    padding: 20,
     marginBottom: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 20,
+    fontWeight: '700',
     color: '#333',
-    marginBottom: 16,
   },
   label: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
     color: '#333',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E0E0E0',
-    borderRadius: 8,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 16,
     marginBottom: 14,
     color: '#333',
+    backgroundColor: '#fafafa',
   },
   textArea: {
     textAlignVertical: 'top',
     paddingTop: 10,
+    minHeight: 80,
+  },
+  dateTimeRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  dateTimeSection: {
+    flex: 1,
+  },
+  dateInput: {
+    marginBottom: 0,
+  },
+  timeInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  timeButton: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  timeInput: {
+    flex: 1,
+    marginBottom: 0,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
   },
   buttonGroup: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 16,
+    gap: 10,
+    marginTop: 20,
   },
   button: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
   },
   cancelBtn: {
     backgroundColor: '#F5F5F5',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#E0E0E0',
   },
   cancelBtnText: {
     color: '#999',
     fontWeight: '600',
+    fontSize: 14,
   },
   confirmBtn: {
     backgroundColor: '#2196F3',
@@ -258,5 +358,6 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     color: '#fff',
     fontWeight: '600',
+    fontSize: 14,
   },
 });

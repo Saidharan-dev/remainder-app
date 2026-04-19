@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Deadline } from '../utils/storage';
+import { getTimeUntilDeadline } from '../utils/notifications';
 
 interface DeadlineListProps {
   deadlines: Deadline[];
@@ -9,15 +10,41 @@ interface DeadlineListProps {
   onDeleteDeadline: (id: string) => void;
 }
 
+const getUrgencyColor = (deadline: Deadline): string => {
+  const now = new Date();
+  const deadlineDateTime = new Date(deadline.date + 'T' + deadline.time);
+  const timeDifference = deadlineDateTime.getTime() - now.getTime();
+  const minutesUntilDeadline = Math.floor(timeDifference / (1000 * 60));
+
+  if (minutesUntilDeadline < 0) return '#FF6B6B'; // Overdue - Red
+  if (minutesUntilDeadline <= 30) return '#FF9800'; // Critical - Orange
+  if (minutesUntilDeadline <= 120) return '#FFC107'; // Urgent - Yellow
+  return '#4CAF50'; // Normal - Green
+};
+
+const getUrgencyIcon = (deadline: Deadline): string => {
+  const now = new Date();
+  const deadlineDateTime = new Date(deadline.date + 'T' + deadline.time);
+  const timeDifference = deadlineDateTime.getTime() - now.getTime();
+  const minutesUntilDeadline = Math.floor(timeDifference / (1000 * 60));
+
+  if (minutesUntilDeadline < 0) return 'alert-circle'; // Overdue
+  if (minutesUntilDeadline <= 30) return 'alert'; // Critical
+  if (minutesUntilDeadline <= 120) return 'time'; // Urgent
+  return 'calendar'; // Normal
+};
+
 export const DeadlineList: React.FC<DeadlineListProps> = ({
   deadlines,
   onAddDeadline,
   onDeleteDeadline,
 }) => {
-  // Sort deadlines by date
-  const sortedDeadlines = [...deadlines].sort((a, b) => 
-    new Date(a.date).getTime() - new Date(b.date).getTime()
-  );
+  // Sort deadlines by date, then by time
+  const sortedDeadlines = [...deadlines].sort((a, b) => {
+    const dateA = new Date(a.date + 'T' + a.time).getTime();
+    const dateB = new Date(b.date + 'T' + b.time).getTime();
+    return dateA - dateB;
+  });
 
   // Group deadlines by date
   const groupedDeadlines = sortedDeadlines.reduce((groups, deadline) => {
@@ -29,25 +56,42 @@ export const DeadlineList: React.FC<DeadlineListProps> = ({
     return groups;
   }, {} as Record<string, Deadline[]>);
 
-  const renderDeadline = ({ item }: { item: Deadline }) => (
-    <View style={styles.deadlineItem}>
-      <View style={styles.deadlineContent}>
-        <View style={styles.titleContainer}>
-          <Ionicons name="alert-circle" size={20} color="#F44336" />
-          <Text style={styles.deadlineTitle}>{item.title}</Text>
+  const renderDeadline = ({ item }: { item: Deadline }) => {
+    const urgencyColor = getUrgencyColor(item);
+    const urgencyIcon = getUrgencyIcon(item);
+    const timeRemaining = getTimeUntilDeadline(item);
+
+    return (
+      <View style={[styles.deadlineItem, { borderLeftColor: urgencyColor }]}>
+        <View style={[styles.iconContainer, { backgroundColor: urgencyColor + '20' }]}>
+          <Ionicons name={urgencyIcon as any} size={18} color={urgencyColor} />
         </View>
-        <Text style={styles.description} numberOfLines={2}>
-          {item.description}
-        </Text>
+        <View style={styles.deadlineContent}>
+          <View style={styles.titleTimeRow}>
+            <Text style={styles.deadlineTitle} numberOfLines={1}>{item.title}</Text>
+            <View style={styles.timeBadge}>
+              <Ionicons name="time" size={12} color="#2196F3" />
+              <Text style={styles.timeText}>{item.time}</Text>
+            </View>
+          </View>
+          {item.description ? (
+            <Text style={styles.description} numberOfLines={1}>
+              {item.description}
+            </Text>
+          ) : null}
+          <Text style={[styles.timeRemaining, { color: urgencyColor }]}>
+            {timeRemaining}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.deleteButton}
+          onPress={() => onDeleteDeadline(item.id)}
+        >
+          <Ionicons name="trash-outline" size={18} color="#999" />
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={styles.deleteButton}
-        onPress={() => onDeleteDeadline(item.id)}
-      >
-        <Ionicons name="trash" size={18} color="#F44336" />
-      </TouchableOpacity>
-    </View>
-  );
+    );
+  };
 
   const renderDateGroup = ({ item: date }: { item: string }) => (
     <View key={date} style={styles.dateGroup}>
@@ -67,7 +111,10 @@ export const DeadlineList: React.FC<DeadlineListProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Deadlines</Text>
+        <View>
+          <Text style={styles.title}>Deadlines</Text>
+          <Text style={styles.subtitle}>{dates.length} deadline{dates.length !== 1 ? 's' : ''}</Text>
+        </View>
         <TouchableOpacity
           style={styles.addButton}
           onPress={onAddDeadline}
@@ -78,8 +125,9 @@ export const DeadlineList: React.FC<DeadlineListProps> = ({
 
       {dates.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="calendar-clear-outline" size={48} color="#CCC" />
+          <Ionicons name="calendar-clear-outline" size={56} color="#DDD" />
           <Text style={styles.emptyText}>No deadlines yet</Text>
+          <Text style={styles.emptySubtext}>Add one to get started</Text>
         </View>
       ) : (
         <FlatList
@@ -96,66 +144,110 @@ export const DeadlineList: React.FC<DeadlineListProps> = ({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
   },
   title: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#333',
   },
+  subtitle: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 2,
+  },
   addButton: {
-    padding: 4,
+    padding: 6,
   },
   dateGroup: {
     marginBottom: 16,
   },
   dateHeader: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#2196F3',
-    marginBottom: 8,
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   deadlineItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#4CAF50',
+    borderRadius: 8,
+    backgroundColor: '#FAFAFA',
+  },
+  iconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
   },
   deadlineContent: {
     flex: 1,
   },
-  titleContainer: {
+  titleTimeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    justifyContent: 'space-between',
+    marginBottom: 4,
+    gap: 8,
   },
   deadlineTitle: {
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '600',
     color: '#333',
-    marginLeft: 8,
     flex: 1,
+  },
+  timeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E3F2FD',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 4,
+    whiteSpace: 'nowrap',
+  },
+  timeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2196F3',
   },
   description: {
     fontSize: 13,
     color: '#666',
-    marginLeft: 28,
+    marginBottom: 4,
     lineHeight: 18,
+  },
+  timeRemaining: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   deleteButton: {
     padding: 8,
-    marginLeft: 8,
+    marginLeft: 4,
   },
   separator: {
     height: 1,
@@ -164,11 +256,17 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
+    paddingVertical: 48,
   },
   emptyText: {
     marginTop: 12,
-    fontSize: 14,
+    fontSize: 16,
+    fontWeight: '600',
     color: '#999',
+  },
+  emptySubtext: {
+    marginTop: 4,
+    fontSize: 13,
+    color: '#BBB',
   },
 });

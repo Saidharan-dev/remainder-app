@@ -12,6 +12,8 @@ export interface Deadline {
   title: string;
   description: string;
   date: string; // YYYY-MM-DD format
+  time: string; // HH:MM format
+  notified: boolean; // Track if 30-min notification was sent
 }
 
 const TODOS_KEY = '@reminder_app/todos';

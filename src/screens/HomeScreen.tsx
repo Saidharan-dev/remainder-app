@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, SafeAreaView, StyleSheet, ScrollView, Alert, Modal, TouchableOpacity, Text } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, Modal, TouchableOpacity, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppContext } from '../context/AppContext';
@@ -147,18 +148,33 @@ export const HomeScreen: React.FC = () => {
             {deadlinesForDate.length > 0 && (
               <View>
                 <View style={styles.deadlineHeader}>
-                  <Ionicons name="alert-circle" size={32} color="#F44336" />
-                  <Text style={styles.deadlineTitle}>{deadlinesForDate[0].title}</Text>
+                  <View style={styles.deadlineIconContainer}>
+                    <Ionicons name="alert-circle" size={32} color="#FF6B6B" />
+                  </View>
+                  <View style={styles.deadlineHeaderText}>
+                    <Text style={styles.deadlineTitle}>{deadlinesForDate[0].title}</Text>
+                    <Text style={styles.deadlineTime}>
+                      <Ionicons name="time" size={12} color="#2196F3" /> {deadlinesForDate[0].time}
+                    </Text>
+                  </View>
                 </View>
 
-                <Text style={styles.deadlineDescription}>
-                  {deadlinesForDate[0].description}
-                </Text>
+                {deadlinesForDate[0].description && (
+                  <Text style={styles.deadlineDescription}>
+                    {deadlinesForDate[0].description}
+                  </Text>
+                )}
 
                 <View style={styles.deadlineDate}>
                   <Ionicons name="calendar" size={20} color="#2196F3" />
                   <Text style={styles.deadlineDateText}>{deadlinesForDate[0].date}</Text>
                 </View>
+              </View>
+            )}
+            {deadlinesForDate.length === 0 && (
+              <View style={styles.noDeadlineContainer}>
+                <Ionicons name="checkmark-circle-outline" size={48} color="#4CAF50" />
+                <Text style={styles.noDeadlineText}>No deadlines for this date!</Text>
               </View>
             )}
           </View>
@@ -178,42 +194,61 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
+    paddingBottom: 32,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
   },
   modalContent: {
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
+    borderRadius: 20,
+    padding: 28,
     width: '100%',
-    maxWidth: 350,
+    maxWidth: 360,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 12,
   },
   closeButton: {
     alignSelf: 'flex-end',
     marginBottom: 16,
-    padding: 4,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#F5F5F5',
   },
   deadlineHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
+    gap: 12,
+  },
+  deadlineIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#FFE5E5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deadlineHeaderText: {
+    flex: 1,
   },
   deadlineTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#C62828',
-    marginLeft: 12,
-    flex: 1,
+    color: '#FF6B6B',
+  },
+  deadlineTime: {
+    fontSize: 13,
+    color: '#2196F3',
+    marginTop: 4,
+    fontWeight: '600',
   },
   deadlineDescription: {
     fontSize: 15,
@@ -225,14 +260,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#E3F2FD',
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 12,
+    marginTop: 16,
   },
   deadlineDateText: {
     fontSize: 14,
     color: '#2196F3',
     marginLeft: 10,
     fontWeight: '600',
+  },
+  noDeadlineContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  noDeadlineText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#4CAF50',
+    marginTop: 12,
   },
 });
